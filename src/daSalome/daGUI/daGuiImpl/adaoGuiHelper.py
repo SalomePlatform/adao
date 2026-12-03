@@ -23,7 +23,7 @@
 
 __author__="aribes/gboulant"
 
-from salome.kernel import salome
+import salome
 # Get SALOME PyQt interface
 import SalomePyQt
 __sgPyQt = SalomePyQt.SalomePyQt()

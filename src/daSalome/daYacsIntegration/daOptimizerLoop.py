@@ -22,8 +22,8 @@
 #
 # Author: Jean-Philippe Argaud, jean-philippe.argaud@edf.fr, EDF R&D
 
-from salome.yacs import SALOMERuntime
-from salome.yacs import pilot
+import SALOMERuntime
+import pilot
 try:
     import cPickle as pickle
 except:

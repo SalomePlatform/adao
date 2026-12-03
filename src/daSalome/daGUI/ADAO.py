@@ -22,10 +22,10 @@
 #
 # Author: André Ribes, andre.ribes@edf.fr, EDF R&D
 
-from salome.kernel import ADAO_COMPONENT__POA
-from salome.kernel import SALOME_ComponentPy
-from salome.kernel import SALOME_DriverPy
-from salome.kernel import SALOME_Embedded_NamingService_ClientPy
+import ADAO_COMPONENT__POA
+import SALOME_ComponentPy
+import SALOME_DriverPy
+import SALOME_Embedded_NamingService_ClientPy
 
 from daUtils.adaoLogger import *
 

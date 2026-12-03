@@ -54,8 +54,7 @@ class AdaoEficasWrapper(eficasSalome.MyEficas):
 
     def init_gui(self):
 
-      from salome.kernel import salome
-      salome.salome_init()
+      import salome ; salome.salome_init()
 
       try:
         eficasSalome.MyEficas.__init__(self, None, code="ADAO", module="ADAO")

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 #
-from numpy import array, ravel, abs, max, set_printoptions
-set_printoptions(precision=7)
+from numpy import array, ravel
 def QuadFunction( coefficients ):
     """
     Quadratic simulation in x points: y = a x^2 + b x + c
@@ -31,7 +30,6 @@ case.setAlgorithmParameters(
         "MaximumNumberOfIterations": 100,
         "StoreSupplementaryCalculations": [
             "CurrentState",
-            "OMA",
             ],
         },
     )
@@ -58,7 +56,6 @@ print("Expected theoretical coefficients..:", ravel((2,-1,2)))
 print("")
 print("Number of iterations...............:", len(case.get("CurrentState")))
 print("Number of simulations..............:", len(case.get("CurrentState"))*4)
-print("Maximum diff. Observation-Analysis.:", "%.2e"%max(abs(ravel(case.get("OMA")[-1]))))
 print("Calibration resulting coefficients.:", ravel(case.get("Analysis")[-1]))
 #
 Xa = case.get("Analysis")[-1]
@@ -66,12 +63,9 @@ import matplotlib.pyplot as plt
 plt.rcParams["figure.figsize"] = (10, 4)
 #
 plt.figure()
-plt.plot((-5,0,1,3,10),QuadFunction(Xb), "bo--",
-    label="Simulation at control points at background", markersize=5)
-plt.plot((-5,0,1,3,10),Yobs,             "kX",
-    label="Observation at control points", markersize=10)
-plt.plot((-5,0,1,3,10),QuadFunction(Xa), "ro--",
-    label="Simulation at control points at optimum", markersize=5)
+plt.plot((-5,0,1,3,10),QuadFunction(Xb),"b--",label="Simulation at background")
+plt.plot((-5,0,1,3,10),Yobs,            "kX", label="Observation",markersize=10)
+plt.plot((-5,0,1,3,10),QuadFunction(Xa),"r-", label="Simulation at optimum")
 plt.legend()
 plt.title("Coefficients calibration", fontweight="bold")
 plt.xlabel("Arbitrary coordinate")

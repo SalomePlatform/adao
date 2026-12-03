@@ -118,27 +118,27 @@ class PlatformInfo(object):
 
     def getName(self):
         """Retourne le nom de l'application."""
-        import daCore.version
+        import daCore.version as dav
 
-        return daCore.version.name
+        return dav.name
 
     def getVersion(self):
         """Retourne le numéro de la version."""
-        import daCore.version
+        import daCore.version as dav
 
-        return daCore.version.version
+        return dav.version
 
     def getDate(self):
         """Retourne la date de création de la version."""
-        import daCore.version
+        import daCore.version as dav
 
-        return daCore.version.date
+        return dav.date
 
     def getYear(self):
         """Retourne l'année de création de la version."""
-        import daCore.version
+        import daCore.version as dav
 
-        return daCore.version.year
+        return dav.year
 
     def getSystemInformation(self, __prefix=""):
         """Renvoie les informations de l'ensemble du système."""
@@ -204,7 +204,6 @@ class PlatformInfo(object):
                     "14": "Sonoma",
                     "15": "Sequoia",
                     "26": "Tahoe",
-                    "27": "Golden Gate",
                 }
                 for key in __macosxv11:
                     __details = platform.mac_ver()[0].split(".")
@@ -275,17 +274,17 @@ class PlatformInfo(object):
                         core[key] = int(value)
                     if line.startswith("processor"):
                         logical_cores += 1
-            physical_core_nbr = sum(physical.values()) or None
-            logical_core_nbr = logical_cores or None
+            physical_cores = sum(physical.values()) or None
+            logical_cores = logical_cores or None
             __msg += "\n%s%30s : %s" % (
                 __prefix,
                 "physical core number (cpuinfo)",
-                physical_core_nbr,
+                physical_cores,
             )
             __msg += "\n%s%30s : %s" % (
                 __prefix,
                 "logical core number (cpuinfo)",
-                logical_core_nbr,
+                logical_cores,
             )
         __msg += "\n%s%30s : %s" % (__prefix, "os.cpu_count", os.cpu_count())
         if hasattr(os, "process_cpu_count"):
@@ -353,12 +352,6 @@ class PlatformInfo(object):
                 __prefix,
                 "Mordicus version",
                 self.getMordicusVersion(),
-            )
-        if self.has_cmaes:
-            __msg += "\n%s%30s : %s" % (
-                __prefix,
-                "CMA-ES version",
-                self.getCmaVersion(),
             )
         if self.has_fmpy:
             __msg += "\n%s%30s : %s" % (__prefix, "Fmpy version", self.getFmpyVersion())
@@ -535,17 +528,6 @@ class PlatformInfo(object):
 
     has_mordicus = property(fget=_has_mordicus)
 
-    def _has_cmaes(self):
-        try:
-            import cma  # noqa: F401
-
-            has_cmaes = True
-        except ImportError:
-            has_cmaes = False
-        return has_cmaes
-
-    has_cmaes = property(fget=_has_cmaes)
-
     # Tests des modules locaux
 
     def _has_gnuplot(self):
@@ -696,19 +678,6 @@ class PlatformInfo(object):
             __version = "0.0.0"
         return __version
 
-    def getCmaVersion(self):
-        """Retourne la version de cma disponible."""
-        if self.has_cmaes:
-            import cma
-
-            if hasattr(cma, "__version__"):
-                __version = cma.__version__
-            else:
-                __version = "1.0.0"
-        else:
-            __version = "0.0.0"
-        return __version
-
     def getCurrentMemorySize(self):
         """Retourne la taille mémoire courante utilisée."""
         return 1
@@ -738,13 +707,9 @@ class PlatformInfo(object):
         return sys.float_info.epsilon
 
     def __str__(self):
-        import daCore.version
+        import daCore.version as dav
 
-        return "%s %s (%s)" % (
-            daCore.version.name,
-            daCore.version.version,
-            daCore.version.date,
-        )
+        return "%s %s (%s)" % (dav.name, dav.version, dav.date)
 
 
 # ==============================================================================
@@ -760,68 +725,8 @@ def trmo():
     """Usage de l'optimiseur avec condition d'arrêt augmentée."""
     import scipy, scipy.optimize, scipy.version
 
-    if not (vt("0.19") <= vt(scipy.version.version) <= vt("1.18.99")):
-        import scipy.optimize as optimiseur
-
-        logging.debug(
-            "Using unmodified Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.18.0") <= vt(scipy.version.version) <= vt("1.18.99"):
-        import daAlgorithms.Atoms.lbfgsb118hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.17.0") <= vt(scipy.version.version) <= vt("1.17.99"):
-        import daAlgorithms.Atoms.lbfgsb117hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.16.0") <= vt(scipy.version.version) <= vt("1.16.99"):
-        import daAlgorithms.Atoms.lbfgsb116hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.15.0") <= vt(scipy.version.version) <= vt("1.15.99"):
-        import daAlgorithms.Atoms.lbfgsb115hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.14.0") <= vt(scipy.version.version) <= vt("1.14.99"):
-        import daAlgorithms.Atoms.lbfgsb114hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.13.0") <= vt(scipy.version.version) <= vt("1.13.99"):
-        import daAlgorithms.Atoms.lbfgsb113hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.12.0") <= vt(scipy.version.version) <= vt("1.12.99"):
-        import daAlgorithms.Atoms.lbfgsb112hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.11.0") <= vt(scipy.version.version) <= vt("1.11.99"):
-        import daAlgorithms.Atoms.lbfgsb111hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.9.0") <= vt(scipy.version.version) <= vt("1.10.99"):
-        import daAlgorithms.Atoms.lbfgsb19hlt as optimiseur
-
-        logging.debug(
-            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
-        )
-    elif vt("1.8.0") <= vt(scipy.version.version) <= vt("1.8.99"):
-        import daAlgorithms.Atoms.lbfgsb18hlt as optimiseur
+    if vt("0.19") <= vt(scipy.version.version) <= vt("1.4.99"):
+        import daAlgorithms.Atoms.lbfgsb14hlt as optimiseur
 
         logging.debug(
             "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
@@ -832,8 +737,56 @@ def trmo():
         logging.debug(
             "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
         )
-    elif vt("0.19") <= vt(scipy.version.version) <= vt("1.4.99"):
-        import daAlgorithms.Atoms.lbfgsb14hlt as optimiseur
+    elif vt("1.8.0") <= vt(scipy.version.version) <= vt("1.8.99"):
+        import daAlgorithms.Atoms.lbfgsb18hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.9.0") <= vt(scipy.version.version) <= vt("1.10.99"):
+        import daAlgorithms.Atoms.lbfgsb19hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.11.0") <= vt(scipy.version.version) <= vt("1.11.99"):
+        import daAlgorithms.Atoms.lbfgsb111hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.12.0") <= vt(scipy.version.version) <= vt("1.12.99"):
+        import daAlgorithms.Atoms.lbfgsb112hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.13.0") <= vt(scipy.version.version) <= vt("1.13.99"):
+        import daAlgorithms.Atoms.lbfgsb113hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.14.0") <= vt(scipy.version.version) <= vt("1.14.99"):
+        import daAlgorithms.Atoms.lbfgsb114hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.15.0") <= vt(scipy.version.version) <= vt("1.15.99"):
+        import daAlgorithms.Atoms.lbfgsb115hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.16.0") <= vt(scipy.version.version) <= vt("1.16.99"):
+        import daAlgorithms.Atoms.lbfgsb116hlt as optimiseur
+
+        logging.debug(
+            "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
+        )
+    elif vt("1.17.0") <= vt(scipy.version.version) <= vt("1.17.99"):
+        import daAlgorithms.Atoms.lbfgsb117hlt as optimiseur
 
         logging.debug(
             "Using enhanced Scipy LBFGSB version %s" % (scipy.version.version)
@@ -841,9 +794,8 @@ def trmo():
     else:
         import scipy.optimize as optimiseur
 
-        logging.debug(
-            "Mismatch in internal Scipy LBFGSB version %s management"
-            % (scipy.version.version)
+        logging.warning(
+            "Using unmodified Scipy LBFGSB version %s" % (scipy.version.version)
         )
     return optimiseur
 
@@ -1034,11 +986,11 @@ class SystemUsage(object):
         except IOError:
             return 0.0  # non-Linux?
         i = v.index(VmKey)  # get VmKey line e.g. 'VmRSS:  9999  kB\n ...'
-        vvv = v[i:].split(None, 3)  # whitespace
-        if len(vvv) < 3:
+        v = v[i:].split(None, 3)  # whitespace
+        if len(v) < 3:
             return 0.0  # invalid format?
         # convert Vm value to bytes
-        mem = float(vvv[1]) * self._scale[vvv[2]]
+        mem = float(v[1]) * self._scale[v[2]]
         return mem / self._scale[unit]
 
     def getAvailablePhysicalMemory(self, unit="o"):
@@ -1075,11 +1027,11 @@ class SystemUsage(object):
         except IOError:
             return 0.0  # non-Linux?
         i = v.index(VmKey)  # get VmKey line e.g. 'VmRSS:  9999  kB\n ...'
-        vvv = v[i:].split(None, 3)  # whitespace
-        if len(vvv) < 3:
+        v = v[i:].split(None, 3)  # whitespace
+        if len(v) < 3:
             return 0.0  # invalid format?
         # convert Vm value to bytes
-        mem = float(vvv[1]) * self._scale[vvv[2]]
+        mem = float(v[1]) * self._scale[v[2]]
         return mem / self._scale[unit]
 
     def getUsedMemory(self, unit="o"):

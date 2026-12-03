@@ -31,7 +31,7 @@ year     = "2026"
 # Default configuration
 # ---------------------
 import os, sys, io, shutil, time, logging, subprocess, copy, csv  # noqa: E402
-import tempfile, warnings, numpy, scipy, pandas, platform  # noqa: E402
+import tempfile, warnings, numpy, scipy, pandas  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 try:
@@ -90,7 +90,6 @@ class Calibration(object):
         self._setConfigurationDefaults()
         self.__verbose  = bool(Verbose)
         self.__stdoutid = sys.stdout
-        self.Linux = platform.system() == "Linux"
         if SaveStdoutIn is not None:
             sys.stdout = open(SaveStdoutIn, "w")
         if self.__verbose:
@@ -167,7 +166,7 @@ class Calibration(object):
                 __model_nam_1 = os.path.basename(__model_name)
                 if os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9]+'.exe')):
                     __model_nam_2 = __model_nam_1[:-9]+'.exe'
-                elif self.Linux and os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9])):
+                elif os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9])):
                     __model_nam_2 = __model_nam_1[:-9]
                 else:
                     raise IOError("Model file not found as %s"%__model_name)
@@ -201,7 +200,7 @@ class Calibration(object):
                 __model_nam_1 = [files for files in os.listdir(__model_dir) if files[-4:] =='.xml'][0] #the first found model is kept, .xml extension is considered
                 if os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9]+'.exe')):
                     __model_nam_2 = __model_nam_1[:-9]+'.exe'
-                elif self.Linux and os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9])):
+                elif os.path.exists(os.path.join(__model_dir,__model_nam_1[:-9])):
                     __model_nam_2 = __model_nam_1[:-9]
                 else:
                     raise IOError("Model file not found in %s"%__model_name)
@@ -345,8 +344,7 @@ class Calibration(object):
                 else:
                     self.__model["Verbose_printing_name"] = xml_file_name + ' ' + exe_file_name + ' '
             else:
-                self.__model["Verbose_printing_name"] = "/!\\ Unknown ModelFormat /!\\"
-                print("  [VERBOSE] Model described: ", "/!\\ Unknown ModelFormat /!\\, exit() error")
+                print("  [VERBOSE] Model described: ", "/!\\ Unknown ModelFormat /!\\ ")
                 exit()
         if self.__verbose: print("  [VERBOSE] Model described: ", self.__model["Verbose_printing_name"] )
         return self.__model
@@ -518,11 +516,11 @@ class Calibration(object):
         __adaocase.set( 'AlgorithmParameters',  Algorithm=Algo, Parameters=Params )
         __adaocase.set( 'Background',           Vector=Background)
         __adaocase.set( 'Observation',          Vector=Observations )
-        if isinstance(CovB, (float, int)):
+        if type(CovB) is float:
             __adaocase.set( 'BackgroundError',  ScalarSparseMatrix=CovB )
         else:
             __adaocase.set( 'BackgroundError',  Matrix=CovB )
-        if isinstance(CovR, (float, int)):
+        if type(CovR) is float:
             __adaocase.set( 'ObservationError', ScalarSparseMatrix=CovR )
         else:
             __adaocase.set( 'ObservationError', Matrix=CovR )
@@ -695,13 +693,10 @@ class Calibration(object):
         if "NumberOfProcesses" not in Params:
             Params["NumberOfProcesses"] = 0
         if "StoreSupplementaryCalculations" not in Params:
-            Params["StoreSupplementaryCalculations"] = ["SimulatedObservationAtOptimum", "CurrentIterationNumber"]
+            Params["StoreSupplementaryCalculations"] = ["SimulatedObservationAtOptimum",]
         if "StoreSupplementaryCalculations" in Params and \
             "SimulatedObservationAtOptimum" not in Params["StoreSupplementaryCalculations"]:
             Params["StoreSupplementaryCalculations"].append("SimulatedObservationAtOptimum")
-        if "StoreSupplementaryCalculations" in Params and \
-            "CurrentIterationNumber" not in Params["StoreSupplementaryCalculations"]:
-            Params["StoreSupplementaryCalculations"].append("CurrentIterationNumber")
         if self.__verbose and "StoreSupplementaryCalculations" in Params and \
             "CurrentOptimum" not in Params["StoreSupplementaryCalculations"]:
             Params["StoreSupplementaryCalculations"].append("CurrentOptimum")
@@ -723,7 +718,7 @@ class Calibration(object):
 
 #            multi_y_values_matrix = []
             for etat in range(len(LNames)):
-                simudir = self._setModelTmpDir_REF_CALCULATION(ModelName, ModelFormat, os.path.basename(LNames[etat]))
+                simudir = self._setModelTmpDir_REF_CALCULATION(ModelName, ModelFormat, LNames[etat])
 
                 try: #to handle situations in which there is only one CL (boundary conditions) file
                     var_int = numpy.ravel(LColumns[:,etat])
@@ -736,12 +731,12 @@ class Calibration(object):
                 auto_simul = Automatic_Simulation(
                     simu_dir=simudir,
                     dymosim_path = os.path.join(simudir, os.pardir, os.pardir) ,
-                    dsres_path = os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),
+                    dsres_path = os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),
                     dict_inputs=dict_inputs,
                     logfile=True,
                     timeout=TimeoutModelExecution,
                     without_modelicares=True,
-                    linux = self.Linux)
+                    linux = Linux)
                 auto_simul.single_simulation()
 
 
@@ -767,17 +762,17 @@ class Calibration(object):
                                       curdir=path_around_simu_no_CWP,
                                       source_list_iter_var = 'from_dymtranslog',
                                       copy_from_dym_trans_log= os.path.join(path_around_simu_no_CWP,'ini.txt'),
-                                      mat = os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),
+                                      mat = os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),
                                       iter_var_values_options={'source':'from_mat', 'moment':'initial'},
                                       verbose = False)
                     around_simu_no_CWP.set_list_iter_var()
                     around_simu_no_CWP.set_dict_iter_var()
 
-                    writer_no_CWP = write_in_dsin.Write_in_dsin(dict_inputs =around_simu_no_CWP.dict_iter_var,filedir=simudir,dsin_name='dsin.txt',old_file_name='old_dsin.txt',new_file_name=str("dsin_updated_" +os.path.basename(LNames[etat])+ ".txt"))
+                    writer_no_CWP = write_in_dsin.Write_in_dsin(dict_inputs =around_simu_no_CWP.dict_iter_var,filedir=simudir,dsin_name='dsin.txt',old_file_name='old_dsin.txt',new_file_name=str("dsin_updated_" +LNames[etat]+ ".txt"))
                     writer_no_CWP.write_in_dsin
                     writer_no_CWP.write_in_dsin()
 
-                    dict_dsin_paths[LNames[etat]] = os.path.join(simudir,str("dsin_updated_" +os.path.basename(LNames[etat])+ ".txt"))
+                    dict_dsin_paths[LNames[etat]] = os.path.join(simudir,str("dsin_updated_" +LNames[etat]+ ".txt"))
 
                 else:
                     from pst4mod.modelica_libraries.change_working_point import Dict_Var_To_Fix
@@ -794,7 +789,7 @@ class Calibration(object):
                                                                         dsres_path = os.path.join(path_around_simu, str("ref" + ".mat")),
                                                                         timeout=TimeoutModelExecution,
                                                                         without_modelicares=True,
-                                                                        linux = self.Linux)
+                                                                        linux = Linux)
                                         auto_simul_ref.single_simulation()
 
                                         if not(auto_simul_ref.success_code == 0):
@@ -866,7 +861,7 @@ class Calibration(object):
                                  nit_max= 1000000000000000,
                                  min_step_val = 0.00000000000005,
                                  timeout = TimeoutModelExecution,
-                                 linux = self.Linux)
+                                 linux = Linux)
 
                     working_point_modif.create_working_directory()
                     working_point_modif.working_point_modification(skip_reference_simulation=True)
@@ -884,7 +879,7 @@ class Calibration(object):
 
                     shutil.copy(
                         os.path.join(simudir, 'RES','1.0.mat'),
-                        os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat"))
+                        os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat"))
                         )
 
                     path_around_simu_after_CWP = os.path.join(simudir,os.path.pardir,os.path.pardir)
@@ -904,12 +899,12 @@ class Calibration(object):
 
                     shutil.copy(
                         os.path.join(simudir, 'SIMUS','dsin_updated.txt'),
-                        os.path.join(simudir, str("dsin_updated_" +os.path.basename(LNames[etat])+ ".txt"))
+                        os.path.join(simudir, str("dsin_updated_" +LNames[etat]+ ".txt"))
                         )
-                    dict_dsin_paths[LNames[etat]] = os.path.join(simudir,str("dsin_updated_" +os.path.basename(LNames[etat])+ ".txt"))
+                    dict_dsin_paths[LNames[etat]] = os.path.join(simudir,str("dsin_updated_" +LNames[etat]+ ".txt"))
 
                 os.rename(
-                os.path.join(os.path.dirname(dict_dsin_paths[LNames[etat]]), str("dsres" +os.path.basename(LNames[etat])+ ".mat")),
+                os.path.join(os.path.dirname(dict_dsin_paths[LNames[etat]]), str("dsres" +LNames[etat]+ ".mat")),
                 os.path.join(os.path.dirname(dict_dsin_paths[LNames[etat]]), str("REF_for_CWP" + ".mat"))
                         )
 
@@ -921,14 +916,14 @@ class Calibration(object):
             from pst4mod.modelica_libraries import write_in_dsin
 
             for etat in range(len(LNames)):
-                simudir = self._setModelTmpDir_simple(ModelName, ModelFormat, str("dsin_" +os.path.basename(LNames[etat])+ ".txt"))
+                simudir = self._setModelTmpDir_simple(ModelName, ModelFormat, str("dsin_" +LNames[etat]+ ".txt"))
                 #
                 try: #to handle situations in which there is only one CL (boundary conditions) file
                     var_int = numpy.ravel(LColumns[:,etat])
                 except Exception:
                     var_int = numpy.ravel(LColumns)
                 dict_inputs = dict(zip(LVariablesToChange, var_int))
-                writer_no_CWP = write_in_dsin.Write_in_dsin(dict_inputs = dict_inputs, filedir=simudir, dsin_name=str("dsin_" +os.path.basename(LNames[etat])+ ".txt"), old_file_name='old_dsin.txt',new_file_name = str("dsin_" +os.path.basename(LNames[etat])+ ".txt"))
+                writer_no_CWP = write_in_dsin.Write_in_dsin(dict_inputs = dict_inputs, filedir=simudir, dsin_name=str("dsin_" +LNames[etat]+ ".txt"), old_file_name='old_dsin.txt',new_file_name = str("dsin_" +LNames[etat]+ ".txt"))
                 writer_no_CWP.write_in_dsin
                 writer_no_CWP.write_in_dsin()
             return
@@ -1048,11 +1043,11 @@ class Calibration(object):
 
 
         def prev_adao_version_TOP_LEVEL_exedymosimMultiobs( x_values_matrix):
-            y_values_matrix = TOP_LEVEL_exedymosimMultiobs( x_values_matrix=x_values_matrix, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables, LNames = LNames, ModelFormat = ModelFormat, KeepCalculationFolders = KeepCalculationFolders, Verbose = Verbose, dict_dsin_paths = dict_dsin_path_ref, Linux = self.Linux, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+            y_values_matrix = TOP_LEVEL_exedymosimMultiobs( x_values_matrix=x_values_matrix, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables, LNames = LNames, ModelFormat = ModelFormat, KeepCalculationFolders = KeepCalculationFolders, Verbose = Verbose, dict_dsin_paths = dict_dsin_path_ref, Linux = Linux, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
             return y_values_matrix
 
         def prev_adao_version_TOPLEVEL_exedymosimMultiobs_simple(x_values_matrix):
-            y_values_matrix = TOPLEVEL_exedymosimMultiobs_simple(x_values_matrix = x_values_matrix, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables, LNames = LNames, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName), KeepCalculationFolders = KeepCalculationFolders, Linux = self.Linux, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+            y_values_matrix = TOPLEVEL_exedymosimMultiobs_simple(x_values_matrix = x_values_matrix, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables, LNames = LNames, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName), KeepCalculationFolders = KeepCalculationFolders, Linux = Linux, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
             return y_values_matrix
 
         if self.__model["Format"].upper() in ["DYMOSIM", "GUESS"]:
@@ -1100,7 +1095,7 @@ class Calibration(object):
                 elif model_format in ["FMI","FMU"]:
                     simulation_results = TOP_LEVEL_exefmuMultiobs(x_values, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
                 elif model_format in ["OPENMODELICA"]:
-                    simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                    simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
                 else:
                     raise NotImplementedError("Not yet implemented for current model format: ", model_format)
                 end_time_verify = time.time()
@@ -1154,7 +1149,7 @@ class Calibration(object):
             elif model_format in ["FMI","FMU"]:
                 simulation_results = TOP_LEVEL_exefmuMultiobs(x_values, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
             elif model_format in ["OPENMODELICA"]:
-                simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
             else:
                 raise NotImplementedError("Not yet implemented for current model format: ", model_format)
 
@@ -1169,7 +1164,7 @@ class Calibration(object):
             elif model_format in ["FMI","FMU"]:
                 simulation_results_modif = TOP_LEVEL_exefmuMultiobs(x_values_modif, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
             elif model_format in ["OPENMODELICA"]:
-                simulation_results_modif = TOP_LEVEL_exeOpenModelicaMultiobs(x_values_modif, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                simulation_results_modif = TOP_LEVEL_exeOpenModelicaMultiobs(x_values_modif, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
             else:
                 raise NotImplementedError("Not yet implemented for current model format: ", model_format)
 
@@ -1211,7 +1206,7 @@ class Calibration(object):
             elif model_format in ["FMI","FMU"]:
                 simulation_results_ref = TOP_LEVEL_exefmuMultiobs(x_values, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
             elif model_format in ["OPENMODELICA"]:
-                simulation_results_ref = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                simulation_results_ref = TOP_LEVEL_exeOpenModelicaMultiobs(x_values, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
             else:
                 raise NotImplementedError("Not yet implemented for current model format: ", model_format)
 
@@ -1232,7 +1227,7 @@ class Calibration(object):
                 elif model_format in ["FMI","FMU"]:
                     simulation_results_param = TOP_LEVEL_exefmuMultiobs(x_values_param, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
                 elif model_format in ["OPENMODELICA"]:
-                    simulation_results_param = TOP_LEVEL_exeOpenModelicaMultiobs(x_values_param, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                    simulation_results_param = TOP_LEVEL_exeOpenModelicaMultiobs(x_values_param, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
                 else:
                     raise NotImplementedError("Not yet implemented for current model format: ", model_format)
 
@@ -1296,7 +1291,7 @@ class Calibration(object):
                         elif model_format in ["FMI","FMU"]:
                             simulation_results = TOP_LEVEL_exefmuMultiobs(x_whole_values_with_bg, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
                         elif model_format in ["OPENMODELICA"]:
-                            simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_whole_values_with_bg, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+                            simulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(x_whole_values_with_bg, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
                         else:
                             raise NotImplementedError("Not yet implemented for current model format: ", model_format)
                     except Exception:
@@ -1348,7 +1343,7 @@ class Calibration(object):
         __adaocase.set( 'AlgorithmParameters',  Algorithm=Algo, Parameters=Params )
         __adaocase.set( 'Background',           Vector=Background)
         __adaocase.set( 'Observation',          Vector=Observations )
-        if isinstance(CovB, (float, int)):
+        if type(CovB) is float:
             __adaocase.set( 'BackgroundError',  ScalarSparseMatrix=CovB )
         else:
             __adaocase.set( 'BackgroundError',  Matrix=CovB )
@@ -1356,7 +1351,8 @@ class Calibration(object):
         if AdaptObservationError:
             Square_Observations = [x*x for x  in Observations]
 
-            if isinstance(CovR, (float, int)):# by default we still consider the square, better not to modify it
+            # if (type(CovR) is float and CovR!= 1.0 ):# by default we still consider the square, better not to modify it
+            if type(CovR) is float:
                 ObsError = CovR*numpy.diag(Square_Observations)
                 __adaocase.set( 'ObservationError', Matrix = ObsError )
             else:
@@ -1365,7 +1361,7 @@ class Calibration(object):
             print("  [VERBOSE] AdaptObservationError was set to True, the following ObservationError matrix has been considered: ")
             print(ObsError)
         else: #classical situation
-            if isinstance(CovR, (float, int)):
+            if type(CovR) is float:
                 __adaocase.set( 'ObservationError', ScalarSparseMatrix=CovR )
             else:
                 __adaocase.set( 'ObservationError', Matrix=CovR )
@@ -1374,6 +1370,7 @@ class Calibration(object):
             ParallelComputationGradient = True
         else:
             ParallelComputationGradient = False
+
 
         if self.__model["Format"].upper() in ["DYMOSIM"]:
             if ParallelComputationGradient:
@@ -1384,12 +1381,12 @@ class Calibration(object):
                 if ComplexModel:
                       __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"], "EnableMultiProcessing":Params["EnableMultiProcessing"], "NumberOfProcesses" : Params["NumberOfProcesses"]},
-                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ModelFormat': ModelFormat, 'KeepCalculationFolders': KeepCalculationFolders, 'Verbose' : Verbose, 'dict_dsin_paths' : dict_dsin_path_ref, 'Linux': self.Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution   },
+                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ModelFormat': ModelFormat, 'KeepCalculationFolders': KeepCalculationFolders, 'Verbose' : Verbose, 'dict_dsin_paths' : dict_dsin_path_ref, 'Linux': Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution   },
                                )
                 else:
                     __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"], "EnableMultiProcessing":Params["EnableMultiProcessing"], "NumberOfProcesses" : Params["NumberOfProcesses"]},
-                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'KeepCalculationFolders': KeepCalculationFolders, 'Linux': self.Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  },
+                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'KeepCalculationFolders': KeepCalculationFolders, 'Linux': Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  },
                                )
 
             else:
@@ -1400,12 +1397,12 @@ class Calibration(object):
                     if ComplexModel:
                           __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                    Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"]},
-                                   ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ModelFormat': ModelFormat, 'KeepCalculationFolders': KeepCalculationFolders, 'Verbose' : Verbose, 'dict_dsin_paths' : dict_dsin_path_ref, 'Linux': self.Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  },
+                                   ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ModelFormat': ModelFormat, 'KeepCalculationFolders': KeepCalculationFolders, 'Verbose' : Verbose, 'dict_dsin_paths' : dict_dsin_path_ref, 'Linux': Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  },
                                    )
                     else:
                         __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                    Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"]},
-                                   ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'KeepCalculationFolders': KeepCalculationFolders, 'Linux': self.Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  })
+                                   ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'KeepCalculationFolders': KeepCalculationFolders, 'Linux': Linux, 'List_Multideltatime' : List_Multideltatime, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution  })
 
         elif self.__model["Format"].upper() in ["OPENMODELICA"]: #OPENMODELICA (different from FMI since there are different keywords for the function: Linux and KeepCalculationFolders)
 
@@ -1418,7 +1415,7 @@ class Calibration(object):
                 else:
                     __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"]},
-                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'LColumns':LColumns, 'LVariablesToChange':LVariablesToChange, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'ModelName': ModelName, 'List_Multideltatime' : List_Multideltatime, 'Linux': self.Linux, 'KeepCalculationFolders': KeepCalculationFolders, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution})
+                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'LColumns':LColumns, 'LVariablesToChange':LVariablesToChange, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'ModelName': ModelName, 'List_Multideltatime' : List_Multideltatime, 'Linux': Linux, 'KeepCalculationFolders': KeepCalculationFolders, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution})
 
             else:
                 if adao.version[:5] < '9.7.0' and adao.version[5]=='.':
@@ -1426,7 +1423,7 @@ class Calibration(object):
                 else:
                     __adaocase.set( 'ObservationOperator',  OneFunction=simulateur,
                                Parameters = {"DifferentialIncrement":Params["DifferentialIncrement"]},
-                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'LColumns':LColumns, 'LVariablesToChange':LVariablesToChange, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'ModelName': ModelName, 'List_Multideltatime' : List_Multideltatime, 'Linux': self.Linux, 'KeepCalculationFolders': KeepCalculationFolders, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution})
+                               ExtraArguments = {'VariablesToCalibrate':VariablesToCalibrate, 'OutputVariables' : OutputVariables, 'LNames': LNames, 'LColumns':LColumns, 'LVariablesToChange':LVariablesToChange, 'ref_simudir': self._get_Name_ModelTmpDir_simple(ModelName), 'ModelName': ModelName, 'List_Multideltatime' : List_Multideltatime, 'Linux': Linux, 'KeepCalculationFolders': KeepCalculationFolders, 'AdvancedDebugModel':AdvancedDebugModel, 'TimeoutModelExecution':TimeoutModelExecution})
 
         else: #FMI or GUESS format
 
@@ -1474,7 +1471,7 @@ class Calibration(object):
                 initialsimulation_results = TOP_LEVEL_exefmuMultiobs(Background, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution, FMUInput = FMUInput)
 
             elif self.__model["Format"].upper() in ["OPENMODELICA"]:
-                initialsimulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(Background, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = self.Linux, AdvancedDebugModel = AdvancedDebugModel,  TimeoutModelExecution = TimeoutModelExecution )
+                initialsimulation_results = TOP_LEVEL_exeOpenModelicaMultiobs(Background, KeepCalculationFolders = KeepCalculationFolders, VariablesToCalibrate=VariablesToCalibrate, OutputVariables=OutputVariables,  LNames = LNames, LColumns = LColumns, LVariablesToChange=LVariablesToChange, ref_simudir = self._get_Name_ModelTmpDir_simple(ModelName),  ModelName = ModelName, List_Multideltatime = List_Multideltatime, Linux = Linux, AdvancedDebugModel = AdvancedDebugModel,  TimeoutModelExecution = TimeoutModelExecution )
 
             __resultats = dict(
                 InitialParameters = numpy.asarray(Background),
@@ -1495,10 +1492,8 @@ class Calibration(object):
                 NamesOfMeasures   = ONames,
                 )
 
-        __allvariables = __adaocase.get("StoreSupplementaryCalculations")
-        for suppc in Params["StoreSupplementaryCalculations"]:
-            if suppc in __allvariables:
-                __resultats[suppc] = __adaocase.get(suppc)[-1]
+        if "APosterioriCovariance" in Params["StoreSupplementaryCalculations"]:
+            __resultats["APosterioriCovariance"] = __adaocase.get("APosterioriCovariance")[-1]
 
         if ResultsSummary:
             if InitialSimulation:
@@ -1552,31 +1547,31 @@ class Calibration(object):
                          dir_for_dsin_opti = os.path.abspath(os.path.join(self._get_Name_ModelTmpDir_simple(ModelName),os.pardir))
                          simu_dir_opti = os.path.abspath(self._get_Name_ModelTmpDir_simple(ModelName))
 
-                         writer_opti = write_in_dsin.Write_in_dsin(dict_inputs =dict_optimal_params,filedir=simu_dir_opti,dsin_name=str("dsin_" +os.path.basename(LNames[etat])+ ".txt"),old_file_name='dsin.txt',new_file_name= str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"))
+                         writer_opti = write_in_dsin.Write_in_dsin(dict_inputs =dict_optimal_params,filedir=simu_dir_opti,dsin_name=str("dsin_" +LNames[etat]+ ".txt"),old_file_name='dsin.txt',new_file_name= str("dsin_" +LNames[etat]+ "_optimal.txt"))
                          writer_opti.write_in_dsin
 
                          writer_opti.write_in_dsin()
 
                          try:
-                             os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt")))
+                             os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +LNames[etat]+ "_optimal.txt")))
                          except Exception:
                              pass
 
                          shutil.copyfile(
-                                    os.path.join(simu_dir_opti, str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt")),
-                                    os.path.join(dir_for_dsin_opti, str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"))
+                                    os.path.join(simu_dir_opti, str("dsin_" +LNames[etat]+ "_optimal.txt")),
+                                    os.path.join(dir_for_dsin_opti, str("dsin_" +LNames[etat]+ "_optimal.txt"))
                                     )
 
                          auto_simul_opti = Automatic_Simulation(
                                                      simu_dir=simu_dir_opti,
-                                                     dsin_name= str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"),
+                                                     dsin_name= str("dsin_" +LNames[etat]+ "_optimal.txt"),
                                                      dymosim_path = os.path.join(simu_dir_opti, os.pardir) ,
-                                                     dsres_path = str("dsres_" +os.path.basename(LNames[etat])+ "_opti.mat"),
+                                                     dsres_path = str("dsres_" +LNames[etat]+ "_opti.mat"),
                                                      dict_inputs= {},
                                                      logfile=False,
                                                      timeout=TimeoutModelExecution,
                                                      without_modelicares=True,
-                                                     linux=self.Linux
+                                                     linux=Linux
                                                      )
                          auto_simul_opti.single_simulation()
 
@@ -1591,18 +1586,18 @@ class Calibration(object):
                          dict_inputs_boundary_conditions_optimal_params.update(dict_optimal_params)
 
                          try:
-                             os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt")))
+                             os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +LNames[etat]+ "_optimal.txt")))
                          except Exception:
                              pass
                          dir_for_dsin_opti = os.path.abspath(os.path.join(self._get_Name_ModelTmpDir_simple(ModelName),os.pardir))
                          shutil.copyfile(
                                     os.path.join(dir_for_dsin_opti, str("dsin.txt")),
-                                    os.path.join(dir_for_dsin_opti, str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"))
+                                    os.path.join(dir_for_dsin_opti, str("dsin_" +LNames[etat]+ "_optimal.txt"))
                                     )
-                         writer_opti = write_in_dsin.Write_in_dsin(dict_inputs =dict_inputs_boundary_conditions_optimal_params,filedir=dir_for_dsin_opti,dsin_name=str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"),old_file_name=str("dsin_" +os.path.basename(LNames[etat])+ "_old.txt"),new_file_name= str("dsin_" +os.path.basename(LNames[etat])+ "_optimal.txt"))
+                         writer_opti = write_in_dsin.Write_in_dsin(dict_inputs =dict_inputs_boundary_conditions_optimal_params,filedir=dir_for_dsin_opti,dsin_name=str("dsin_" +LNames[etat]+ "_optimal.txt"),old_file_name=str("dsin_" +LNames[etat]+ "_old.txt"),new_file_name= str("dsin_" +LNames[etat]+ "_optimal.txt"))
                          writer_opti.write_in_dsin
                          writer_opti.write_in_dsin()
-                         os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +os.path.basename(LNames[etat])+ "_old.txt")))
+                         os.remove(os.path.join(dir_for_dsin_opti,str("dsin_" +LNames[etat]+ "_old.txt")))
                          print("The dsin.txt with the optimal values has not been tested, updating the values of iteration variables might be necessary: this can be done by using Change_working_Point script (consider both calibrated paramaters and boundary conditions in the procedure)")
 
              else: #FMI, OM or GUESS format
@@ -1635,7 +1630,7 @@ class Calibration(object):
                 optimal_file_results_name_cl_tmp = "Optimal_simulation_tmp.csv"
                 df_optimal_results_cl_to_csv.to_csv(optimal_file_results_name_cl_tmp, sep = ";", index = False)
 
-                optimal_file_results_name_cl = "Optimal_simulation_"+os.path.basename(obs_filename)
+                optimal_file_results_name_cl = "Optimal_simulation_"+obs_filename
                 with open(optimal_file_results_name_cl_tmp, 'r') as infile:
                     readie=csv.reader(infile, delimiter=';')
                     with open(optimal_file_results_name_cl, 'wt', newline='') as output:
@@ -1666,7 +1661,7 @@ class Calibration(object):
                     initial_file_results_name_cl_tmp = "Initial_simulation_tmp.csv"
                     df_initial_results_cl_to_csv.to_csv(initial_file_results_name_cl_tmp, sep = ";", index = False)
 
-                    initial_file_results_name_cl = "Initial_simulation_"+os.path.basename(obs_filename)
+                    initial_file_results_name_cl = "Initial_simulation_"+obs_filename
                     with open(initial_file_results_name_cl_tmp, 'r') as infile:
                         readie=csv.reader(infile, delimiter=';')
                         with open(initial_file_results_name_cl, 'wt', newline='') as output:
@@ -1812,12 +1807,12 @@ def _readBackground(__filename="dsin.txt", __varnames=None, __backgroundformat="
     #---------------------------------------------
     elif __format.upper() == "ADAO":
         with open(__bgfile, 'r') as fid:
-            variables = {}  # Impératif sinon on ne récupère pas les variables
             if sys.version_info.major == 3 and sys.version_info.minor >= 13: # Python 3.13+
+                variables = {} # Impératif sinon on ne récupère pas les variables
                 exec(fid.read(), globals={}, locals=variables)
             else:
-                exec(fid.read(), variables)
-                variables.update(locals())
+                exec(fid.read())
+                variables = locals()
         #
         __background = variables.get("Background", None)
         if __background is None:
@@ -1902,18 +1897,12 @@ def _readMethod(__filename="parameters.py", __format="ADAO"):
     #---------------------------------------------
     if __format.upper() in ["GUESS", "ADAO"]:
         with open(__filename, 'r') as fid:
-            variables = {} # Impératif sinon on ne récupère pas les variables
             if sys.version_info.major == 3 and sys.version_info.minor >= 13: # Python 3.13+
-                try:
-                    exec(fid.read(), globals={}, locals=variables)
-                except Exception as err:
-                    raise Exception(f"Error while reading  file {__filename}. Please see error: {err}")
+                variables = {} # Impératif sinon on ne récupère pas les variables
+                exec(fid.read(), globals={}, locals=variables)
             else:
-                try:
-                    exec(fid.read(), variables)
-                except Exception as err:
-                    raise Exception(f"Error while reading  file {__filename}. Please see error: {err}")
-                variables.update(locals())
+                exec(fid.read())
+                variables = locals()
         __Algo   = variables.get("Algorithm", "3DVAR")
         __Params = variables.get("Parameters", {})
         __CovB   = variables.get("BackgroundError", 1.)
@@ -1969,11 +1958,9 @@ def _saveResults(__resultats, __filename=None, __level=None, __format="Guess", _
                 __v = __v.astype('float').tolist()
             elif isinstance(__v, numpy.ndarray):  # no2
                 __v = tuple(__v.astype('float').tolist())
-            elif hasattr(__v, "__len__"):  # no3
-                __v = tuple(__v)
             else:
-                __v = tuple([__v])
-            output.append("%30s = %s"%(k,__v))
+                __v = tuple(__v)
+            output.append("%22s = %s"%(k,__v))
         output.append("")
         with open(__filename, 'w') as fid:
             fid.write( "\n".join(output) )
@@ -1989,10 +1976,8 @@ def _saveResults(__resultats, __filename=None, __level=None, __format="Guess", _
                 __v = __v.astype('float').tolist()
             elif isinstance(__v, numpy.ndarray):  # no2
                 __v = tuple(__v.astype('float').tolist())
-            elif hasattr(__v, "__len__"):  # no3
-                __v = tuple(__v)
             else:
-                __v = tuple([__v])
+                __v = tuple(__v)
             output.append("%s = %s"%(k,__v))
         output.append("")
         with open(__filename, 'w') as fid:
@@ -2015,11 +2000,9 @@ def _saveResults(__resultats, __filename=None, __level=None, __format="Guess", _
                 __v = __v.astype('float').tolist()
             elif isinstance(__v, numpy.ndarray):  # no2
                 __v = tuple(__v.astype('float').tolist())
-            elif hasattr(__v, "__len__"):  # no3
-                __v = tuple(__v)
             else:
-                __v = tuple([__v])
-            output.append("%30s = %s"%(k,__v))
+                __v = tuple(__v)
+            output.append("%22s = %s"%(k,__v))
         output.append("")
         print( "\n".join(output) )
     #---------------------------------------------
@@ -2063,17 +2046,11 @@ class Python_Simulation(object):
 
     def single_simulation(self, __inputs = None):
         with open(os.path.join(self.__simu_dir,"pythonsim.exe"), 'r') as fid:
-            variables = {} # Impératif sinon on ne récupère pas les variables
             if sys.version_info.major == 3 and sys.version_info.minor >= 13: # Python 3.13+
-                try:
-                    exec(fid.read(), globals={}, locals=variables)
-                except Exception as err:
-                    raise Exception(f"Error while reading  file {__filename}. Please see error: {err}")
+                variables = {} # Impératif sinon on ne récupère pas les variables
+                exec(fid.read(), globals={}, locals=variables)
             else:
-                try:
-                    exec(fid.read())
-                except Exception as err:
-                    raise Exception(f"Error while reading  file {__filename}. Please see error: {err}")
+                exec(fid.read())
                 variables = locals()
         __directoperator = variables.get("DirectOperator", None)
         if __inputs is None: __inputs = self.__inputs
@@ -2304,14 +2281,14 @@ def TOP_LEVEL_exeOpenModelicaMultiobs( x_values_matrix , KeepCalculationFolders 
 
         results_dir = tempfile.mkdtemp( dir=os.path.dirname(om_xml) ) #to handle parallel computation
 
-        results_file_name = os.path.join(results_dir,os.path.basename(om_xml)[:-9] + '_' + os.path.basename(LNames[etat]).replace('.','_') + ".mat")
+        results_file_name = os.path.join(results_dir,os.path.basename(om_xml)[:-9] + '_' + LNames[etat].replace('.','_') + ".mat")
 
-        stdout = run_OM_model(om_xml, dict_inputs = dict_inputs, result_file_name = results_file_name , Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
+        OM_execution = run_OM_model(om_xml, dict_inputs = dict_inputs, result_file_name = results_file_name , Linux = Linux, AdvancedDebugModel = AdvancedDebugModel, TimeoutModelExecution = TimeoutModelExecution)
 
         try:
             reader = Reader(results_file_name,'dymola') #dymola even if it is OpenModelica
-        except Exception as err:
-            raise ValueError(f"Simulation cannot be performed: reduce the number of parameters to calibrate and/or the range in which their optimal value should be found (or modify and simplify the model to make it easier to simulate):{err} Maybe an error occured during OpenModelica simulation, please see: {stdout}" )
+        except Exception:
+            raise ValueError("Simulation cannot be performed: reduce the number of parameters to calibrate and/or the range in which their optimal value should be found (or modify and simplify the model to make it easier to simulate)" )
 
         y_whole = [reader.values(y_name) for y_name in OutputVariables]
 
@@ -2385,19 +2362,19 @@ def TOPLEVEL_exedymosimMultiobs_simple( x_values_matrix , VariablesToCalibrate=N
         dict_inputs.update( x_inputs )
         #
         shutil.copy(
-            os.path.join(ref_simudir, str("dsin_" +os.path.basename(LNames[etat])+ ".txt")),
-            os.path.join(simudir, str("dsin_" +os.path.basename(LNames[etat])+ ".txt"))
+            os.path.join(ref_simudir, str("dsin_" +LNames[etat]+ ".txt")),
+            os.path.join(simudir, str("dsin_" +LNames[etat]+ ".txt"))
             )
         _secure_copy_textfile(
-                        os.path.join(ref_simudir, str("dsin_" +os.path.basename(LNames[etat])+ ".txt")),
-                        os.path.join(simudir, str("dsin_" +os.path.basename(LNames[etat])+ ".txt"))
+                        os.path.join(ref_simudir, str("dsin_" +LNames[etat]+ ".txt")),
+                        os.path.join(simudir, str("dsin_" +LNames[etat]+ ".txt"))
                         )
 
         auto_simul = Automatic_Simulation(
                                         simu_dir = simudir,
                                         dymosim_path = os.path.join(ref_simudir,os.pardir) ,
-                                        dsin_name = str("dsin_" +os.path.basename(LNames[etat])+ ".txt"),
-                                        dsres_path = os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),
+                                        dsin_name = str("dsin_" +LNames[etat]+ ".txt"),
+                                        dsres_path = os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),
                                         dict_inputs = dict_inputs,
                                         logfile = True,
                                         timeout = TimeoutModelExecution,
@@ -2425,7 +2402,7 @@ def TOPLEVEL_exedymosimMultiobs_simple( x_values_matrix , VariablesToCalibrate=N
         else  :
             raise ValueError("The NeedInitVariables iteration should be set to True, convergence issues found for %s" % str(LNames[etat])) #means this value is 1--> not correct initialization
 
-        reader = Reader(os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),'dymola')
+        reader = Reader(os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),'dymola')
 
         y_whole = [reader.values(y_name) for y_name in OutputVariables]
 
@@ -2499,7 +2476,7 @@ def TOP_LEVEL_exedymosimMultiobs( x_values_matrix , VariablesToCalibrate=None, O
     for etat in range(len(LNames)):
         y_values =[]
 
-        ref_simudir = Calibration._setModelTmpDir( None,dict_dsin_paths[LNames[etat]], ModelFormat,   'dsin.txt', os.path.join(os.path.pardir,os.path.pardir),  os.path.basename(LNames[etat]))
+        ref_simudir = Calibration._setModelTmpDir( None,dict_dsin_paths[LNames[etat]], ModelFormat,   'dsin.txt', os.path.join(os.path.pardir,os.path.pardir),  LNames[etat])
         simudir = ref_simudir
         dict_inputs={}
         dict_inputs.update(x_inputs)
@@ -2508,7 +2485,7 @@ def TOP_LEVEL_exedymosimMultiobs( x_values_matrix , VariablesToCalibrate=None, O
         auto_simul = Automatic_Simulation(
             simu_dir=simudir,
             dymosim_path = os.path.join(simudir, os.pardir, os.pardir) ,
-            dsres_path = os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),
+            dsres_path = os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),
             dict_inputs=dict_inputs,
             logfile=True,
             timeout=TimeoutModelExecution,
@@ -2533,7 +2510,7 @@ def TOP_LEVEL_exedymosimMultiobs( x_values_matrix , VariablesToCalibrate=None, O
 
 
         if auto_simul.success_code == 0:
-            reader = Reader(os.path.join(simudir, str("dsres" +os.path.basename(LNames[etat])+ ".mat")),'dymola')
+            reader = Reader(os.path.join(simudir, str("dsres" +LNames[etat]+ ".mat")),'dymola')
 
         else:
 
@@ -2737,7 +2714,7 @@ def run_OM_model(xml_file, #req arg, file path to _init.xml file
 
     #     return_code=2
 
-    return proc.stdout
+    return #return_code
 
 def readObsnamesfile(__filenames=None):
     "Provisionnel pour lire les noms des observations d'un fichier"
